@@ -1,0 +1,55 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - name: ডিস্কে জায়গা বাড়ানো
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/node_modules /opt/hostedtoolcache/CodeQL || true
+          df -h /
+
+      - name: Checkout (submodules সহ)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: দরকারি টুল
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build meson nasm make cmake pkg-config gperf python3 curl yasm perl
+
+      - name: api_id ও api_hash বসানো (API_KEYS ফাইল)
+        run: |
+          printf 'APP_ID = %s\nAPP_HASH = %s\n' "${{ secrets.APP_ID }}" "${{ secrets.APP_HASH }}" > API_KEYS
+          test -s API_KEYS && echo "API_KEYS ফাইল তৈরি হয়েছে"
+
+      - name: NDK ইনস্টল
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
+          NDKV=$(grep -rhoE 'ndkVersion[ =]+"[^"]+"' --include=*.gradle --include=*.kts --include=*.properties . | head -1 | grep -oE '"[^"]+"' | tr -d '"')
+          echo "NDK version: '$NDKV'"
+          if [ -n "$NDKV" ]; then
+            $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;$NDKV"
+          fi
+
+      - name: APK বিল্ড (নেটিভ লাইব্রেরিসহ, সময় লাগবে)
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleAfatDebug --no-daemon --stacktrace
+
+      - name: APK আপলোড
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-apk
+          path: "**/build/outputs/apk/**/*.apk"
