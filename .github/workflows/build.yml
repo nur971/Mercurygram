@@ -46,7 +46,7 @@ jobs:
       - name: APK বিল্ড (নেটিভ লাইব্রেরিসহ, সময় লাগবে)
         run: |
           chmod +x gradlew
-          ./gradlew assembleAfatDebug --no-daemon --stacktrace
+          ./gradlew assembleAfatDebug --no-daemon --stacktrace -PMG_BUILD_TAG=13.2.2.1
 
       - name: APK আপলোড
         uses: actions/upload-artifact@v4
